@@ -19280,13 +19280,13 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                 # Regex matching HTTP-header-style plugin names (e.g. X-Frame-Options, Via)
                 _HDR_NAME_RE = re.compile(r'^[A-Z][a-zA-Z]*(?:-[A-Za-z]+)+$')
                 # Plugins to skip entirely — noise or already handled by fracture-headers
-                _SKIP_WW = {
+                _SKIP_WW = {s.lower() for s in (
                     "Script", "HTML", "Title", "Meta-Refresh", "IP", "Country",
                     "Email", "Cookies", "Open-Graph-Protocol", "HTML5",
                     "Bootstrap", "jQuery", "X-Powered-By", "Server", "HTTPServer",
                     # Cookie attributes — not technologies
                     "HttpOnly", "Secure", "PasswordField", "RedirectLocation",
-                }
+                )}
                 # Fast lookup: WhatWeb-reported header name → CDN / edge security platform.
                 # Used in both the UncommonHeaders handler and the header-like plugin path
                 # so that headers detected by WhatWeb (which makes its own HTTP request)
@@ -19354,7 +19354,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                     plugins = rec.get("plugins", {})
                     for pname, pdata in plugins.items():
                         try:
-                            if pname in _SKIP_WW:
+                            if pname.lower() in _SKIP_WW:
                                 continue
 
                             # Known security header present — track and skip Tech finding
