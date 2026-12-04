@@ -15185,6 +15185,22 @@ _HOSTNAME_LEAK_HEADERS = (
 )
 
 
+_RE_REVERSE_DOMAIN_CTX = re.compile(
+    r'[a-zA-Z0-9]\.[a-zA-Z][a-zA-Z0-9\-]{1,62}'
+    r'\.(?:local|internal|corp|lan|intranet|private|home|'
+    r'localdomain|localhost|staging|dev|test|example)'
+    r'\.[a-zA-Z]', re.I
+)
+_HOSTNAME_FP_PATTERNS = frozenset({
+    "page.home", "page.dev", "page.test", "page.local",
+    "transfer.dev", "module.dev", "plugin.dev", "bundle.dev",
+    "script.dev", "config.dev", "config.test", "config.local",
+    "mode.dev", "mode.test", "node.test", "data.test",
+    "type.example", "sample.example", "mail.example",
+    "user.example", "test.example",
+})
+
+
 def _find_internal_hostnames(text: str, headers: "dict | None" = None,
                              exclude: "set[str] | None" = None) -> "set[str]":
     """Return internal hostnames found in *text* and *headers*."""
@@ -15192,8 +15208,13 @@ def _find_internal_hostnames(text: str, headers: "dict | None" = None,
     found: set[str] = set()
     for m in _RE_HOSTNAME_IN_TEXT.finditer(text[:16384]):
         hostname = m.group(1).lower()
-        if hostname not in excl:
-            found.add(hostname)
+        if hostname in excl or hostname in _HOSTNAME_FP_PATTERNS:
+            continue
+        s, e = m.start(), m.end()
+        ctx = text[max(0, s - 1):e + 1]
+        if _RE_REVERSE_DOMAIN_CTX.search(ctx):
+            continue
+        found.add(hostname)
     if headers:
         for hdr_name in _HOSTNAME_LEAK_HEADERS:
             hdr_val = headers.get(hdr_name, "")
@@ -15201,7 +15222,7 @@ def _find_internal_hostnames(text: str, headers: "dict | None" = None,
                 continue
             for m in _RE_HOSTNAME_IN_TEXT.finditer(hdr_val):
                 hostname = m.group(1).lower()
-                if hostname not in excl:
+                if hostname not in excl and hostname not in _HOSTNAME_FP_PATTERNS:
                     found.add(hostname)
     return found
 
@@ -35591,6 +35612,13 @@ def _phase_auth_bypass(target: dict, cfg: dict, pm: ProgressManager,
 
     # ── User enumeration via response differential (#1 FR-456) ──────────────
     vc.status(phase, "Auth Bypass", "running", "User enumeration differential", 7, 9)
+    def _enum_strip_dynamic(body: str) -> str:
+        s = re.sub(r'value=["\'][^"\']*["\']', 'value=""', body[:8000])
+        s = re.sub(r'nonce-[a-zA-Z0-9_+/=-]+', 'nonce-STRIPPED', s)
+        s = re.sub(r'nonce=["\'][^"\']*["\']', 'nonce="STRIPPED"', s)
+        s = re.sub(r'[?&]r=\d+', '?r=STRIPPED', s)
+        s = re.sub(r'expires=[^;]*;', 'expires=STRIPPED;', s)
+        return s
     _ENUM_PLAUSIBLE_USERS = ("admin", "administrator", "user", "test", "root",
                              "guest", "info", "support", "webmaster")
     _enum_results: list = []
@@ -35639,7 +35667,7 @@ def _phase_auth_bypass(target: dict, cfg: dict, pm: ProgressManager,
         _invalid_status = _r_invalid.status_code
         _invalid_len = len(_invalid_body)
         # Strip dynamic tokens from body for comparison
-        _invalid_stripped = re.sub(r'value=["\'][^"\']*["\']', 'value=""', _invalid_body[:8000])
+        _invalid_stripped = _enum_strip_dynamic(_invalid_body)
         # Probe: plausible usernames
         for _pu in _ENUM_PLAUSIBLE_USERS:
             _valid_data = {**_enum_hidden, user_f: _pu, pass_f: "wrong_pass_abc"}
@@ -35658,7 +35686,7 @@ def _phase_auth_bypass(target: dict, cfg: dict, pm: ProgressManager,
             _valid_body = _r_valid.text or ""
             _valid_status = _r_valid.status_code
             _valid_len = len(_valid_body)
-            _valid_stripped = re.sub(r'value=["\'][^"\']*["\']', 'value=""', _valid_body[:8000])
+            _valid_stripped = _enum_strip_dynamic(_valid_body)
             # Differential checks
             _diffs: list = []
             if _invalid_status != _valid_status:
