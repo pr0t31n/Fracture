@@ -29432,6 +29432,13 @@ def _phase_crawl(target: dict, cfg: dict, pm: ProgressManager,
                         "aws_access", "aws_secret", "jdbc:", "mysql://",
                         "postgres://", "mongodb://", "redis://",
                     )):
+                        if re.search(
+                            r'(?:adobe|microsoft|google|apache|copyright|'
+                            r'license|licensed|all rights reserved)\s+'
+                            r'(?:confidential|systems|inc|corp|llc|ltd|foundation)',
+                            _cmt_lo,
+                        ):
+                            continue
                         _cmt_key = _cmt[:60].lower()
                         if _cmt_key not in _crawl_html_secrets:
                             _crawl_html_secrets[_cmt_key] = (current_url, _cmt[:200])
@@ -34242,6 +34249,15 @@ _BL_WORKFLOW_EXCLUDE = re.compile(
     r'verify[\W_]*email|activate|public|anonymous',
     re.I,
 )
+# Static/CMS content — file extensions and URL path patterns that indicate
+# public content (news articles, PDFs, images, DAM assets), not workflows.
+_BL_STATIC_CONTENT = re.compile(
+    r'\.(?:pdf|docx?|xlsx?|pptx?|png|jpe?g|gif|svg|ico|css|js|woff2?|ttf|eot|mp[34]|webp|webm|zip|gz|tar|csv)(?:[?#]|$)|'
+    r'/content/dam/|/news/|/about/|/_jcr_content/|\.coreimg\.|'
+    r'/recalls?/|/press[-_]?releases?/|/announcements?/|/articles?/|'
+    r'/blog/|/posts?/|/media/|/publications?/|/resources/',
+    re.I,
+)
 # Input types that can carry numeric business values
 _BL_NUMERIC_INPUT_TYPES = frozenset({"text", "number", "tel", ""})
 # ASP.NET control name prefixes indicating non-numeric controls (dropdowns,
@@ -34326,7 +34342,8 @@ def _phase_business_logic(target: dict, cfg: dict, pm: ProgressManager,
     vc.status(phase, "Business Logic", "running", "Workflow skip detection", 1, 4)
     workflow_links = [lnk for lnk in links
                       if _BL_WORKFLOW_URL.search(lnk)
-                      and not _BL_WORKFLOW_EXCLUDE.search(lnk)]
+                      and not _BL_WORKFLOW_EXCLUDE.search(lnk)
+                      and not _BL_STATIC_CONTENT.search(lnk)]
     for lnk in workflow_links[:20]:
         try:
             bare = requests.Session()
@@ -34348,6 +34365,18 @@ def _phase_business_logic(target: dict, cfg: dict, pm: ProgressManager,
                 # — likely an empty/error response, not a real page.
                 if len(r.content) < 500:
                     continue
+                # Compare to authenticated response — if the page serves the
+                # same content to both sessions, it's public (not a protected
+                # workflow step).  CMS sites serve identical HTML to everyone.
+                try:
+                    _auth_r = sess.get(lnk, timeout=timeout, allow_redirects=True)
+                    if _auth_r and _auth_r.status_code in (200, 201):
+                        _unauth_body = re.sub(r'\s+', '', r.text[:8000])
+                        _auth_body = re.sub(r'\s+', '', _auth_r.text[:8000])
+                        if _unauth_body == _auth_body:
+                            continue
+                except Exception:
+                    pass
                 _ev_files: list = []
                 try:
                     _rq, _rp = _save_http_evidence(
@@ -43241,6 +43270,9 @@ def _phase_csrf(target: dict, cfg: dict, pm: ProgressManager,
             _aspnet_ev = any(i.get("name") == "__EVENTVALIDATION" for i in inputs)
             if _aspnet_vs and _aspnet_ev:
                 continue  # treat as CSRF-protected
+
+            if not _same_origin(url, action):
+                continue  # third-party form action — not the target's vuln
 
             # No CSRF token — attempt a cross-origin POST
             data = {i["name"]: "fracture_csrf_test" for i in inputs if i.get("name")}
