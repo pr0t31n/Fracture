@@ -365,8 +365,10 @@ BREW_PACKAGES = [
     "ffuf", "feroxbuster", "exploitdb",
     # Java 17+ runtime required by OWASP ZAP
     "openjdk",
-    # Headless browser for SPA crawl (chromedriver auto-managed via webdriver-manager)
-    "chromium",
+    # Headless browser: the Homebrew 'chromium' cask was disabled on macOS
+    # (Gatekeeper). selenium>=4.11 (Selenium Manager) auto-downloads a matched
+    # Chrome-for-Testing + chromedriver at runtime, so no brew browser is needed
+    # here. For a persistent browser instead: brew install --cask google-chrome.
     # Firefox fallback for SPA crawl
     "geckodriver",
     "mitmproxy",
@@ -898,7 +900,7 @@ GO_TOOLS = [
     ("github.com/OJ/gobuster/v3@latest",                        "gobuster"),
     ("github.com/ffuf/ffuf/v2@latest",                          "ffuf"),
     ("github.com/projectdiscovery/tlsx/cmd/tlsx@latest",       "tlsx"),
-    ("github.com/rverton/webanalyze/v2/cmd/webanalyze@latest",  "webanalyze"),
+    ("github.com/rverton/webanalyze/cmd/webanalyze@latest",     "webanalyze"),
     ("github.com/bitquark/shortscan/cmd/shortscan@latest",     "shortscan"),
 ]
 
