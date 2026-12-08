@@ -12,6 +12,7 @@ import platform
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 import urllib.request
 
 # ---------------------------------------------------------------------------
@@ -23,6 +24,44 @@ Y  = "\033[1;33m"
 B  = "\033[1;34m"
 C  = "\033[1;36m"
 W  = "\033[0m"
+
+
+# ── GitHub download fallbacks (shared/pr0t31n_netfallback.py) ────────────────
+# raw.githubusercontent.com and the release-asset CDN go down (or trickle at
+# ~15 KB/s) independently of github.com.  _gh_preflight() checks them once at
+# startup; _gh_fetch() routes a download through local clones, jsDelivr, the
+# GitHub contents API and configured mirrors when they are down.  Degrades to
+# plain urllib if the Shared repo is not installed.
+def _netfb():
+    for _d in (str(Path(__file__).resolve().parent.parent / "shared"),
+               "/opt/pr0t31n/shared"):
+        if os.path.isdir(_d) and _d not in sys.path:
+            sys.path.insert(0, _d)
+    try:
+        import pr0t31n_netfallback
+        return pr0t31n_netfallback
+    except Exception:
+        return None
+
+
+def _gh_preflight() -> None:
+    _nf = _netfb()
+    if _nf is not None:
+        _nf.preflight()
+
+
+def _gh_fetch(url: str, dest, timeout: int = 120) -> bool:
+    """Download *url* to *dest* with GitHub fallbacks.  True on success."""
+    _nf = _netfb()
+    if _nf is not None:
+        return _nf.fetch(url, str(dest), timeout=timeout)
+    try:
+        import urllib.request as _ur
+        with _ur.urlopen(url, timeout=timeout) as _r, open(str(dest), "wb") as _f:
+            shutil.copyfileobj(_r, _f)
+        return True
+    except Exception:
+        return False
 
 
 def banner(msg):   print(f"\n{B}{'='*60}{W}\n{C}  {msg}{W}\n{B}{'='*60}{W}")
@@ -444,7 +483,8 @@ def _install_feroxbuster():
     os.makedirs(_tmp, exist_ok=True)
     _zip = os.path.join(_tmp, "feroxbuster.zip")
     try:
-        urllib.request.urlretrieve(_url, _zip)
+        if not _gh_fetch(_url, _zip):
+            raise RuntimeError("GitHub release download failed (release CDN unreachable?)")
         subprocess.run(["unzip", "-o", _zip, "-d", _tmp], check=True,
                        stdout=subprocess.DEVNULL)
         _bin = os.path.join(_tmp, "feroxbuster")
@@ -456,6 +496,14 @@ def _install_feroxbuster():
             warn("feroxbuster binary not found in zip — install manually")
     except Exception as e:
         warn(f"feroxbuster GitHub install failed: {e}")
+        # crates.io does not depend on githubusercontent.com
+        _cargo = shutil.which("cargo")
+        if _cargo:
+            info("Trying cargo install feroxbuster (crates.io) ...")
+            if subprocess.run([_cargo, "install", "--root", "/usr/local", "feroxbuster"],
+                              check=False).returncode == 0:
+                info("✓ feroxbuster installed via cargo")
+                return
         note("Install manually: cargo install feroxbuster")
     finally:
         shutil.rmtree(_tmp, ignore_errors=True)
@@ -524,7 +572,10 @@ OFFLINE_BUNDLE_URLS = {
     "dalfox":         "https://raw.githubusercontent.com/pr0t31n/OfflineInstallers/main/dalfox_offline_kali.tar.gz",
 }
 
-_OFFLINE_REPO_DIR = "/opt/OfflineInstallers"
+# Arsenal clones OfflineInstallers into /opt/pr0t31n; /opt/OfflineInstallers is legacy.
+_OFFLINE_REPO_DIRS = ("/opt/pr0t31n/OfflineInstallers", "/opt/OfflineInstallers")
+_OFFLINE_REPO_DIR = next((d for d in _OFFLINE_REPO_DIRS
+                          if os.path.isdir(os.path.join(d, ".git"))), _OFFLINE_REPO_DIRS[0])
 _OFFLINE_REPO_URL = "https://github.com/pr0t31n/OfflineInstallers"
 
 GIT_PIP_URLS = {
@@ -594,14 +645,23 @@ def _install_from_bundle(pkg_name: str, url: str) -> bool:
     _tarball = os.path.join(_tmp, f"{pkg_name}_offline_kali.tar.gz")
     _downloaded = False
 
+    # Preferred: shared fallback module — local clone → GitHub API → raw (if up)
+    # → authenticated git clone.  (OfflineInstallers is private; unauthenticated
+    # raw URLs 404, so the legacy path below rarely succeeds over the network.)
+    _nf = _netfb()
+    if _nf is not None:
+        _downloaded = _nf.offline_bundle(pkg_name, _tarball)
     # Fast path: OfflineInstallers repo already cloned — skip all network attempts
-    if os.path.isdir(os.path.join(_OFFLINE_REPO_DIR, ".git")):
+    elif os.path.isdir(os.path.join(_OFFLINE_REPO_DIR, ".git")):
         info(f"OfflineInstallers repo already cloned — installing {pkg_name} directly ...")
         _downloaded = _install_from_local_repo(pkg_name, _tarball)
     else:
         info(f"Downloading offline bundle for {pkg_name} ...")
         try:
-            urllib.request.urlretrieve(url, _tarball)
+            if os.environ.get("PR0T31N_GH_RAW") == "down":
+                raise OSError("raw.githubusercontent.com down")
+            with urllib.request.urlopen(url, timeout=60) as _r, open(_tarball, "wb") as _o:
+                shutil.copyfileobj(_r, _o)
             _downloaded = True
         except Exception:
             # Single file unavailable — try split parts (.part.aa, .part.ab, ...)
@@ -616,7 +676,8 @@ def _install_from_bundle(pkg_name: str, url: str) -> bool:
                     _pu = f"{_base}/{pkg_name}_offline_kali.part.{_sfx}"
                     _pp = os.path.join(_tmp, f"part.{_sfx}")
                     try:
-                        urllib.request.urlretrieve(_pu, _pp)
+                        with urllib.request.urlopen(_pu, timeout=60) as _r, open(_pp, "wb") as _o:
+                            shutil.copyfileobj(_r, _o)
                         _parts.append(_pp)
                     except Exception:
                         _found_gap = True
@@ -1364,7 +1425,8 @@ def install_wordlists():
         info(f"Downloading {filename} ...")
         step(url)
         try:
-            urllib.request.urlretrieve(url, dest)
+            if not _gh_fetch(url, dest):
+                raise RuntimeError("all sources failed (raw, jsDelivr, GitHub API)")
             size_kb = os.path.getsize(dest) // 1024
             info(f"{filename:45s} saved ({size_kb} KB)")
         except Exception as exc:
@@ -1533,6 +1595,7 @@ def _check_prereqs():
 # Main
 # ---------------------------------------------------------------------------
 def main():
+    _gh_preflight()
     parser = argparse.ArgumentParser(description="Fracture installer")
     parser.add_argument("--skip-apt",       "--skip-system", dest="skip_system", action="store_true")
     parser.add_argument("--skip-pip",       action="store_true")
