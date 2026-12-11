@@ -5332,6 +5332,17 @@ class CrucibleConsole:
             except Exception:
                 return ""
         else:
+            if not sys.stdin.isatty():
+                # No interactive terminal (headless / orchestrated / piped or
+                # redirected stdin): there is no way to answer, so auto-skip
+                # instead of blocking forever on input(). Without this, an
+                # unattended run hangs at the first prompt (e.g. the multi-role
+                # setup question) until it is killed.
+                self.log(
+                    f"[prompt] No interactive terminal — auto-skipping: {question}",
+                    "WARNING",
+                )
+                return ""
             if timeout:
                 import select as _sel
                 _tprint(f"\n  [?] {question}")
@@ -6604,7 +6615,7 @@ def _deregister_proc(proc: subprocess.Popen) -> None:
 def _signal_handler(sig, frame) -> None:
     _action = "killed_user" if sig == signal.SIGINT else "killed_crucible"
     _reason = "KeyboardInterrupt / Ctrl-C" if sig == signal.SIGINT else "SIGTERM"
-    if _pause_mgr is not None and _pause_mgr.is_pause_requested():
+    if _pause_mgr is not None and _pause_mgr.is_pause_requested:
         vc.log("SIGTERM during pending pause — checkpointing and exiting as paused", "WARNING")
         if _pause_mgr.check_and_pause():
             sys.exit(_pp.EXIT_PAUSED)
@@ -19835,6 +19846,19 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                 ss_data    = json.loads(stdout_ss)
                 exploits   = (ss_data.get("RESULTS_EXPLOIT", [])
                               + ss_data.get("RESULTS_SHELLCODE", []))
+                # searchsploit does loose keyword matching, so a query for a product
+                # also returns exploits that merely MENTION the product name in their
+                # description. ExploitDB titles are "Product Version - Description";
+                # keep only hits whose product/version HEAD (before the first ' - ')
+                # names the detected product. Without this, e.g. querying 'Python 3.x'
+                # falsely reports 'LibreOffice < 6.2.6 Macro - Python Code Execution'
+                # and similar as HIGH version-based vulnerabilities of Python.
+                _name_tok = term.split()[0].lower() if term.split() else ""
+                if _name_tok:
+                    exploits = [
+                        e for e in exploits
+                        if _name_tok in e.get("Title", "").split(" - ", 1)[0].lower()
+                    ]
                 if exploits:
                     titles_list = [e.get("Title", "") for e in exploits[:5]]
                     out.add_finding(
