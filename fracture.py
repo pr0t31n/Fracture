@@ -1932,7 +1932,7 @@ def _waf_session_health(
             "WARNING",
         )
         out.add_finding(
-            title=f"Discovery: WAF/CDN IP Block Detected: {waf_cdn}",
+            title="Discovery: WAF/CDN IP Block Detected",
             url=target_url, port=target.get("port", 443), risk="INFO",
             description=_msg,
             output=f"HTTP {_status}\n{_body[:512]}",
@@ -1964,7 +1964,7 @@ def _waf_session_health(
             "WARNING",
         )
         out.add_finding(
-            title=f"Discovery: WAF/CDN Challenge Page Active: {waf_cdn}",
+            title="Discovery: WAF/CDN Challenge Page Active",
             url=target_url, port=target.get("port", 443), risk="INFO",
             description=_msg,
             output=f"HTTP {_status}\n{_body[:512]}",
@@ -1990,7 +1990,7 @@ def _waf_session_health(
             "WARNING",
         )
         out.add_finding(
-            title=f"Discovery: WAF/CDN Session Termination Detected: {waf_cdn}",
+            title="Discovery: WAF/CDN Session Termination Detected",
             url=target_url, port=target.get("port", 443), risk="INFO",
             description=_msg,
             output=f"HTTP {_status}\n{_body[:512]}",
@@ -2021,7 +2021,7 @@ def _waf_session_health(
             "WARNING",
         )
         out.add_finding(
-            title=f"Discovery: WAF/CDN Session Termination Detected: {waf_cdn}",
+            title="Discovery: WAF/CDN Session Termination Detected",
             url=target_url, port=target.get("port", 443), risk="INFO",
             description=_msg,
             output=f"HTTP {_status} Location: {_loc}",
@@ -2052,7 +2052,7 @@ def _waf_session_health(
             "WARNING",
         )
         out.add_finding(
-            title=f"Discovery: WAF/CDN Possible Session Termination: {waf_cdn}",
+            title="Discovery: WAF/CDN Possible Session Termination",
             url=target_url, port=target.get("port", 443), risk="INFO",
             description=_msg,
             output=f"HTTP {_status}\n{_body[:512]}",
@@ -2329,7 +2329,7 @@ def _heartbeat_between_phases(
     except Exception:
         pass
     out.add_finding(
-        title=f"Discovery: WAF Block Triggered After Phase: {last_phase}",
+        title="Discovery: WAF/CDN Block Triggered During Scan",
         url=target_url, port=target.get("port", 443), risk="INFO",
         description=(
             f"An unauthenticated heartbeat probe detected a WAF/CDN IP block "
@@ -2826,6 +2826,32 @@ def _owasp_auto(title: str) -> str:
         return "A04"
     return "A05"
 
+
+_FR_SECHDR_TITLES = {
+    "strict-transport-security":    "Missing Security Header: Missing Strict-Transport-Security Header",
+    "content-security-policy":      "Missing Security Header: Missing Content-Security-Policy Header",
+    "x-frame-options":              "Missing Security Header: Missing X-Frame-Options Header",
+    "x-content-type-options":       "Missing Security Header: Missing X-Content-Type-Options Header",
+    "referrer-policy":              "Missing Security Header: Missing Referrer-Policy Header",
+    "permissions-policy":           "Missing Security Header: Missing Permissions-Policy Header",
+    "cache-control":                "Missing Security Header: Missing Cache-Control Header",
+    "cross-origin-opener-policy":   "Missing Security Header: Missing Cross-Origin-Opener-Policy Header",
+    "cross-origin-embedder-policy": "Missing Security Header: Missing Cross-Origin-Embedder-Policy Header",
+    "cross-origin-resource-policy": "Missing Security Header: Missing Cross-Origin-Resource-Policy Header",
+}
+def _fr_sechdr_title(hdr):
+    """Missing-security-header name -> its per-header finding title (R2-01)."""
+    return _FR_SECHDR_TITLES.get((hdr or "").strip().lower(),
+        "Missing Security Header: Unspecified Security Header Missing")
+
+def _fr_proto_title(proto):
+    """Deprecated SSL/TLS protocol -> canonical finding title (R2-02)."""
+    p=(proto or "").upper().replace(" ","")
+    if "SSLV2" in p: return "Insecure Protocol Detected: SSLv2 Enabled"
+    if "SSLV3" in p: return "Insecure Protocol Detected: SSLv3 Enabled"
+    if "1.1" in p or "V11" in p: return "Insecure Protocol Detected: TLS 1.1 Enabled"
+    if "1.0" in p or "V10" in p or p=="TLSV1": return "Insecure Protocol Detected: TLS 1.0 Enabled"
+    return "Insecure Protocol Detected: Weak TLS Protocol Supported (SSLv2/SSLv3/TLS 1.0/TLS 1.1)"
 
 def _owasp_resolve(owasp: str, title: str = "") -> "tuple[str, str]":
     """Return (canonical_name, url) from an OWASP code/label, or auto-detect from title."""
@@ -16174,7 +16200,7 @@ def _phase_wordpress_scan(
                 _rurq, _rurp = _save_http_evidence(
                     out, phase, f"wp_rest_users_req_{hostname}", r_rest_users)
                 out.add_finding(
-                    title=f"Enumeration: WordPress Users Exposed via REST API ({len(_ru_extracted)} user(s))",
+                    title="Enumeration: WordPress Users Exposed via REST API",
                     url=base + "/wp-json/wp/v2/users",
                     port=target["port"], risk="HIGH",
                     description=(
@@ -16269,7 +16295,7 @@ def _phase_wordpress_scan(
             encoding="utf-8",
         )
         out.add_finding(
-            title=f"Enumeration: WordPress User Enumeration via Author Archives ({len(_author_users)} user(s))",
+            title="Enumeration: WordPress User Enumeration via Author Archives",
             url=base + "/?author=1", port=target["port"], risk="MEDIUM",
             description=(
                 f"Author archive pages disclosed {len(_author_users)} username(s) "
@@ -16348,7 +16374,7 @@ def _phase_wordpress_scan(
             _cbrq, _cbrp = _save_http_evidence(
                 out, phase, f"wp_cfgbak_{_cb[:25]}_{hostname}", r)
             out.add_finding(
-                title=f"Sensitive File Exposed: WordPress Configuration Backup Exposed: {_cb}",
+                title="Sensitive File Exposed: WordPress Configuration Backup Exposed",
                 url=base + f"/{_cb}", port=target["port"],
                 risk="CRITICAL" if _cfg_content else "HIGH",
                 description=(
@@ -16434,7 +16460,7 @@ def _phase_wordpress_scan(
                 out, phase,
                 f"wp_errlog_{_el.strip('/').replace('/', '_')[:30]}_{hostname}", r)
             out.add_finding(
-                title=f"Sensitive File Exposed: PHP Error Log Exposed: {_el}",
+                title="Sensitive File Exposed: PHP Error Log Exposed",
                 url=base + _el, port=target["port"], risk="MEDIUM",
                 description=(
                     f"A PHP error log ({_el}) is publicly accessible, disclosing "
@@ -16470,7 +16496,7 @@ def _phase_wordpress_scan(
                 f"wp_dirlist_{_dp.strip('/').replace('/', '_')[:30]}_{hostname}")
             _dpev.write_text(r.text[:5000], encoding="utf-8")
             out.add_finding(
-                title=f"Enumeration: WordPress Directory Listing: {_dp}",
+                title="Information Disclosure: WordPress Directory Listing Enabled",
                 url=base + _dp, port=target["port"], risk=_dp_risk,
                 description=(
                     f"Directory listing is enabled for {_dp}, exposing file names, "
@@ -16577,7 +16603,7 @@ def _phase_wordpress_scan(
                 f"wp_path_{_ep.strip('/').replace('/', '_')[:30]}_{hostname}")
             _ep_ev.write_text(r.text[:5000], encoding="utf-8")
             out.add_finding(
-                title=f"Sensitive File Exposed: Sensitive WordPress Path Accessible: {_ep}",
+                title="Sensitive File Exposed: Sensitive WordPress Path Accessible",
                 url=base + _ep, port=target["port"], risk=_ep_risk,
                 description=_ep_desc,
                 output=f"GET {_ep} → HTTP {r.status_code}",
@@ -16609,7 +16635,7 @@ def _phase_wordpress_scan(
         except Exception:
             _plugins_src_path = ""
         out.add_finding(
-            title=f"WordPress Plugins Detected in Page Source ({len(_passive_plugins)} plugin(s))",
+            title="Discovery: WordPress Plugins Detected in Page Source",
             url=base, port=target["port"], risk="INFO",
             description=(
                 f"{len(_passive_plugins)} WordPress plugin(s) identified passively "
@@ -16770,7 +16796,7 @@ def _phase_wordpress_scan(
                 except Exception:
                     pass
                 out.add_finding(
-                    title=f"Software Detected: WordPress Parent Theme Detected: {_pt_name}{_pt_ver_str}",
+                    title="Software Identified: WordPress Parent Theme Detected",
                     url=base + _psc, port=target["port"], risk="INFO",
                     description=(
                         f"Parent theme '{_pt_name}' (slug: {_t_parent})"
@@ -16807,7 +16833,7 @@ def _phase_wordpress_scan(
                 except Exception:
                     pass
                 out.add_finding(
-                    title=f"Web Vulnerability: TimThumb Script Detected: {_t_name}{_tv2_str}",
+                    title="Web Vulnerability: TimThumb Script Detected",
                     url=base + _tim_sub, port=target["port"], risk="HIGH",
                     description=(
                         f"A TimThumb image-processing script{_tv2_str} was found "
@@ -16844,7 +16870,7 @@ def _phase_wordpress_scan(
                 f"wp_backup_{_bkp.strip('/').replace('/', '_')[:40]}_{hostname}")
             _bkev.write_text(r.text[:10000], encoding="utf-8")
             out.add_finding(
-                title=f"Sensitive File Exposed: WordPress Backup/Export File Exposed: {_bkp}",
+                title="Sensitive File Exposed: WordPress Backup/Export File Exposed",
                 url=base + _bkp, port=target["port"], risk=_bk_risk,
                 description=(
                     f"The file {_bkp} is publicly accessible"
@@ -18090,7 +18116,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
             continue
         if _hdr_name not in headers:
             out.add_finding(
-                title=f"Missing Security Header: {_hdr_name}",
+                title=_fr_sechdr_title(_hdr_name),
                 url=url, port=target["port"],
                 risk=_hdr_scope_risk(_hdr_name, _recon_ext),
                 description=f"The HTTP security header '{_hdr_name}' is absent.",
@@ -18769,7 +18795,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
     for cms in set(detected_cms):
         vc.log(f"[recon] CMS detected: {cms}", "SUCCESS")
         out.add_finding(
-            title=f"CMS Detected: {cms}",
+            title="Discovery: CMS Detected",
             url=url, port=target["port"], risk="INFO",
             description=f"The CMS '{cms}' was identified from page source signatures.",
             output=f"CMS: {cms}", sources="fracture-recon",
@@ -18791,7 +18817,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                 "identify version-specific vulnerabilities, insecure "
                 "plugins/themes, and misconfigurations."
             ),
-            source_finding=f"CMS Detected: {cms}",
+            source_finding="Discovery: CMS Detected",
             priority="MEDIUM",
             scope=target.get("scope", "external"),
             metadata={"cms": cms, "recommended_scanner": _cms_scanner or "manual"},
@@ -18854,7 +18880,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
             if _cdn_key in server_hdr.lower() and _cdn_key not in _bp_srv and _bp_srv:
                 _bp_rq, _bp_rp = _save_http_evidence(out, phase, "cdn_bypass_probe", _bp_r)
                 out.add_finding(
-                    title=f"Authentication Bypass: Potential CDN Origin Bypass: {_recon_cdn}",
+                    title="Authentication Bypass: Potential CDN Origin Bypass",
                     url=url, port=target["port"], risk="MEDIUM",
                     description=(
                         f"A request with X-Forwarded-For / X-Real-IP spoofing headers "
@@ -18923,7 +18949,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
         except Exception:
             pass
         out.add_finding(
-            title=f"Discovery: CDN Detected - {_recon_cdn}",
+            title="Discovery: CDN Active",
             url=url, port=target["port"], risk="INFO",
             description=(
                 f"A Content Delivery Network ({_recon_cdn}) was identified in front of the target. "
@@ -18987,7 +19013,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
             for _wh, _wv in _waf_id_found:
                 _waf_hl.append(f"{_wh}: {_wv}")
             out.add_finding(
-                title=f"Discovery: WAF Detected - {_waf_label}",
+                title="Discovery: WAF / Edge Security Platform Active",
                 url=url, port=target["port"], risk="INFO",
                 description=(
                     f"A WAF or edge security platform ({_waf_label}) was identified in front of the target. "
@@ -19041,7 +19067,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                 if _ck_name2.lower().startswith("bigipserver"):
                     _lb_hl.append(_ck_name2)
             out.add_finding(
-                title=f"Load Balancer Detected: {_lb_label}",
+                title="Discovery: Load Balancer Detected",
                 url=url, port=target["port"], risk="INFO",
                 description=(
                     f"A load balancer ({_lb_label}) was identified in front of the target. "
@@ -19156,7 +19182,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                         f"cache_poison_{_wcp_hdr.lower().replace('-', '_')}",
                         _wcp_r)
                     out.add_finding(
-                        title=f"Web Cache Poisoning: {_wcp_hdr} Reflected",
+                        title="Web Vulnerability: Web Cache Poisoning",
                         url=url, port=target["port"], risk="HIGH",
                         description=(
                             f"The '{_wcp_hdr}' request header value was reflected in the "
@@ -19207,7 +19233,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                         f"bi_{_bi_name.lower().replace(' ', '_').replace('/', '_')}_probe",
                         _bi_r)
                     out.add_finding(
-                        title=f"Unauthenticated Access: Unauthenticated {_bi_name} Access: {_bi_desc}",
+                        title="Unauthenticated Access: Unauthenticated Business Intelligence / Monitoring Panel Access",
                         url=url.rstrip("/") + _bi_path,
                         port=target["port"], risk="HIGH",
                         description=(
@@ -19456,7 +19482,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                                                 w.capitalize() for w in hdr_name.split("-")
                                             )
                                             out.add_finding(
-                                                title=f"Information Disclosure: {_ww_fp_title_hdr} Header",
+                                                title="Information Disclosure: Technology-Fingerprinting Header",
                                                 url=url, port=target["port"], risk="INFO",
                                                 affected=_fp_tech,
                                                 description=(
@@ -19506,7 +19532,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                                             continue
                                         _ww_hl_uc2 = [f"{hdr_name}: {hdr_value}"] if hdr_value else [hdr_name]
                                         out.add_finding(
-                                            title=f"Unknown Header Identified: {hdr_name}",
+                                            title="Discovery: Unknown Header Identified",
                                             url=url, port=target["port"], risk="INFO",
                                             description=(
                                                 f"An uncommon or non-standard HTTP header "
@@ -19569,7 +19595,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                                         w.capitalize() for w in pname.split("-")
                                     )
                                     out.add_finding(
-                                        title=f"Information Disclosure: {_ww_fp_pn_hdr} Header",
+                                        title="Information Disclosure: Technology-Fingerprinting Header",
                                         url=url, port=target["port"], risk="INFO",
                                         affected=_pn_fp_tech,
                                         description=(
@@ -19618,7 +19644,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                                     continue
                                 _ww_hl_hp2 = [f"{pname}: {version}"] if version else [pname]
                                 out.add_finding(
-                                    title=f"Unknown Header Identified: {pname}",
+                                    title="Discovery: Unknown Header Identified",
                                     url=url, port=target["port"], risk="INFO",
                                     description=(
                                         f"An unrecognised HTTP header '{pname}' "
@@ -19718,7 +19744,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                         continue
                     if _hdr_name not in ww_found_sec_hdrs:
                         out.add_finding(
-                            title=f"Missing Security Header: {_hdr_name}",
+                            title=_fr_sechdr_title(_hdr_name),
                             url=url, port=target["port"],
                             risk=_hdr_scope_risk(_hdr_name, _recon_ext),
                             description=(
@@ -19862,7 +19888,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                 if exploits:
                     titles_list = [e.get("Title", "") for e in exploits[:5]]
                     out.add_finding(
-                        title=f"Vulnerability (Version Based): {term}",
+                        title="Known Vulnerability: Public Exploit Available",
                         url=url, port=target["port"], risk="HIGH",
                         description=(
                             f"{len(exploits)} public exploit(s) found in ExploitDB for "
@@ -19889,7 +19915,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                             f"{len(exploits)} public exploit(s) found for '{term}'. "
                             "Manual verification recommended."
                         ),
-                        source_finding=f"Vulnerability (Version Based): {term}",
+                        source_finding="Known Vulnerability: Public Exploit Available",
                         priority="HIGH",
                         scope="webapp",
                         metadata={"search_term": term,
@@ -20304,7 +20330,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                     _admin_rq, _admin_rp = _save_http_evidence(out, phase, f"admin_{_admin_safe}", r)
                     _admin_full_url = _adm_base.rstrip("/") + apath
                     out.add_finding(
-                        title=f"Admin Endpoint Exposed: {_adm_full_path}",
+                        title="Exposed Admin/Debug Endpoint: Admin Endpoint Exposed",
                         url=_admin_full_url, port=target["port"], risk=_admin_risk,
                         description=_admin_desc,
                         output=f"GET {_adm_full_path} → {r.status_code}",
@@ -20375,7 +20401,7 @@ def _phase_recon(target: dict, cfg: dict, pm: ProgressManager,
                     _cp_rq, _cp_rp = _save_http_evidence(out, phase, f"sensitive_path_{_cp_safe}", r)
                     _cp_probe_url = _cp_base.rstrip("/") + cpath
                     out.add_finding(
-                        title=f"Sensitive Path Accessible: {_cp_full_path}",
+                        title="Web Misconfiguration: Sensitive Path Accessible",
                         url=_cp_probe_url, port=target["port"], risk="CRITICAL",
                         description=f"The path {_cp_full_path} is publicly accessible.",
                         output=f"GET {_cp_full_path} → {r.status_code}\n{r.text[:500]}",
@@ -23181,7 +23207,7 @@ def _phase_endpoint_tools(
                             if _sp_key and _FRAMEWORK_KEY_NAMES.match(_sp_key):
                                 continue
                             out.add_finding(
-                                title=f"Sensitive Information in Source: {_sp_label}",
+                                title="Information Disclosure: Sensitive Information in Source",
                                 url=ep_url, port=target["port"], risk="HIGH",
                                 description=(
                                     f"A potential {_sp_label} was found in the page source "
@@ -23282,7 +23308,7 @@ def _phase_endpoint_tools(
                     # Absent at base but present at this endpoint — informational
                     _ep_rel_crawl = _url_rel_path(ep_url, target["url"])
                     out.add_finding(
-                        title=f"Inconsistent Security Header Usage: {_hn}",
+                        title="Discovery: Endpoint-Specific Security Header Found",
                         url=target["url"], port=target["port"], risk="INFO",
                         description=(
                             f"The security header '{_hn}' is present at "
@@ -23585,7 +23611,7 @@ def _phase_endpoint_tools(
                     pass
         _ep_hdr_ev = json.dumps(_ev_list) if _ev_list else ""
         out.add_finding(
-            title=f"Missing Security Header: {_hn}",
+            title=_fr_sechdr_title(_hn),
             url=_hdr_anchor[_hn],
             port=target["port"], risk=_hr,
             description=_hd, sources="fracture-headers",
@@ -24384,7 +24410,7 @@ def _phase_tls(target: dict, cfg: dict, pm: ProgressManager,
                     continue
                 if re.search(rf'{re.escape(_hdr_name)}\s+not offered', stdout, re.I):
                     out.add_finding(
-                        title=f"Missing Security Header: {_hdr_name}",
+                        title=_fr_sechdr_title(_hdr_name),
                         url=target["url"], port=port,
                         risk=_hdr_scope_risk(_hdr_name, _tls_ext),
                         description=f"The HTTP security header '{_hdr_name}' is absent.",
@@ -24423,7 +24449,7 @@ def _phase_tls(target: dict, cfg: dict, pm: ProgressManager,
                     _m = _RE_TS_GRADE.search(_tsln_s)
                     if _m:
                         _ts_grade = _m.group(1)
-            if _ts_grade:
+            if _ts_grade and False:  # R2-04: overall grade is not a finding; components are
                 out.add_finding(
                     title=f"SSL/TLS Grade: {_ts_grade}",
                     url=target["url"], port=port, risk="INFO",
@@ -24816,7 +24842,7 @@ def _phase_tls(target: dict, cfg: dict, pm: ProgressManager,
                 )
             if proto in ("TLSv1", "TLSv1.1", "SSLv2", "SSLv3"):
                 out.add_finding(
-                    title=f"Insecure Protocol Detected: {proto} Enabled",
+                    title=_fr_proto_title(proto),
                     url=target["url"], port=port,
                     risk="MEDIUM" if "1.1" in (proto or "") else "HIGH",
                     description=f"Server negotiated {proto} which is considered weak.",
@@ -25144,7 +25170,7 @@ def _phase_tls(target: dict, cfg: dict, pm: ProgressManager,
                 for _ap_pat, _ap_name, _ap_sev, _ap_desc, _ap_cves in _TLSX_APPLIANCE_FINGERPRINTS:
                     if re.search(_ap_pat, _cert_text, re.IGNORECASE):
                         out.add_finding(
-                            title=f"{_ap_name} Detected",
+                            title=f"Discovery: {_ap_name} Detected",
                             url=target["url"], port=_tl_port_n,
                             risk=_ap_sev,
                             description=_ap_desc,
@@ -25384,7 +25410,7 @@ def _phase_subdomain_takeover(target: dict, cfg: dict, pm: ProgressManager,
             for service, pattern in _TAKEOVER_FINGERPRINTS:
                 if pattern.search(r.text):
                     out.add_finding(
-                        title=f"DNS Vulnerability: Subdomain Takeover — Dangling CNAME ({service})",
+                        title="DNS Vulnerability: Subdomain Takeover — Dangling CNAME",
                         url=url, port=target["port"], risk="HIGH",
                         description=(
                             f"The hostname '{host}' has a CNAME record pointing to "
@@ -25427,7 +25453,7 @@ def _phase_subdomain_takeover(target: dict, cfg: dict, pm: ProgressManager,
             for service, pattern in _TAKEOVER_FINGERPRINTS:
                 if pattern.search(r.text):
                     out.add_finding(
-                        title=f"DNS Vulnerability: Subdomain Takeover Indicator ({service})",
+                        title="DNS Vulnerability: Subdomain Takeover Indicator",
                         url=url, port=target["port"], risk="MEDIUM",
                         description=(
                             f"The response from '{host}' matches a known takeover "
@@ -26677,7 +26703,7 @@ def _phase_headers(target: dict, cfg: dict, pm: ProgressManager,
                         http_code=resp.status_code,
                     )
             out.add_finding(
-                title=f"Missing Security Header: {hdr_name}",
+                title=_fr_sechdr_title(hdr_name),
                 url=url, port=target["port"],
                 risk=_hdr_scope_risk(hdr_name, _hdr_ext),
                 description=desc, sources="fracture-headers",
@@ -27269,7 +27295,7 @@ def _phase_headers(target: dict, cfg: dict, pm: ProgressManager,
                             _sh_deviated += 1
                             _dev_risk = "MEDIUM" if _hdr_ext else "LOW"
                             out.add_finding(
-                                title=f"Missing Security Header: {_sh_hname}",
+                                title=_fr_sechdr_title(_sh_hname),
                                 url=_sh_full, port=target["port"],
                                 risk=_dev_risk,
                                 description=(
@@ -27524,7 +27550,7 @@ def _phase_shcheck(target: dict, cfg: dict, pm: ProgressManager,
                         continue
                     risk = _hdr_scope_risk(hdr, _shc_ext)
                     out.add_finding(
-                        title=f"Missing Security Header: {hdr}",
+                        title=_fr_sechdr_title(hdr),
                         url=tgt_url, port=port, risk=risk,
                         description=f"The HTTP security header '{hdr}' is absent.",
                         output=f"Missing: {hdr}",
@@ -27560,7 +27586,7 @@ def _phase_shcheck(target: dict, cfg: dict, pm: ProgressManager,
                     continue
                 risk = _hdr_scope_risk(hdr, _shc_ext)
                 out.add_finding(
-                    title=f"Missing Security Header: {hdr}",
+                    title=_fr_sechdr_title(hdr),
                     url=tgt_url, port=port, risk=risk,
                     description=f"The HTTP security header '{hdr}' is absent.",
                     output=line,
@@ -28059,7 +28085,7 @@ def _phase_ffuf(target: dict, cfg: dict, pm: ProgressManager,
                             continue
                         full_vhost = f"{vhost_word}.{host}"
                         out.add_finding(
-                            title=f"Enumeration: Virtual Host Discovered: {full_vhost}",
+                            title="Discovery: Virtual Host Discovered",
                             url=url, port=port, risk="LOW",
                             description=(
                                 f"ffuf discovered virtual host '{full_vhost}' (HTTP {status}, "
@@ -28182,7 +28208,7 @@ def _phase_ffuf(target: dict, cfg: dict, pm: ProgressManager,
                         if not param:
                             continue
                         out.add_finding(
-                            title=f"Enumeration: Hidden Parameter Discovered: {param}",
+                            title="Discovery: Hidden Parameter Discovered",
                             url=url, port=port, risk="LOW",
                             description=(
                                 f"ffuf discovered undocumented GET parameter '{param}' at "
@@ -30630,7 +30656,7 @@ def _phase_jwt(target: dict, cfg: dict, pm: ProgressManager,
             except Exception:
                 pass
             out.add_finding(
-                title=f"Discovery: JWT Token Identified: Algorithm {alg}",
+                title="Discovery: JWT Token Identified",
                 url=url, port=port, risk="INFO",
                 description=(
                     f"A JWT token using algorithm '{alg}' was identified in the "
@@ -30676,7 +30702,7 @@ def _phase_jwt(target: dict, cfg: dict, pm: ProgressManager,
                     except Exception:
                         pass
                     out.add_finding(
-                        title=f"Weak Cryptography: JWE PBES2 Low Iteration Count ({_p2c_int})",
+                        title="Weak Cryptography: JWE PBES2 Low Iteration Count",
                         url=url, port=port, risk=_p2c_risk,
                         description=(
                             f"The JWE token uses {_jwe_alg} with a PBKDF2 iteration "
@@ -30723,7 +30749,7 @@ def _phase_jwt(target: dict, cfg: dict, pm: ProgressManager,
                 except Exception:
                     pass
                 out.add_finding(
-                    title=f"Weak Cryptography: JWE Compression Before Encryption ({_jwe_zip})",
+                    title="Weak Cryptography: JWE Compression Before Encryption",
                     url=url, port=port, risk="LOW",
                     description=(
                         f"The JWE token uses compression ({_jwe_zip}) before "
@@ -30820,7 +30846,7 @@ def _phase_jwt(target: dict, cfg: dict, pm: ProgressManager,
                     except Exception:
                         pass
                     out.add_finding(
-                        title="JWT: JWT Vulnerability: 'none' Algorithm Accepted",
+                        title="JWT: 'none' Algorithm Accepted",
                         url=url, port=port, risk="CRITICAL",
                         description=(
                             "The server accepted a JWT with 'alg': 'none' and an empty "
@@ -30951,7 +30977,7 @@ def _phase_jwt(target: dict, cfg: dict, pm: ProgressManager,
                     except Exception:
                         pass
                     out.add_finding(
-                        title=f"JWT: JWT Signing Secret Brute-Force Recovered ({alg})",
+                        title="JWT: JWT Signing Secret Brute-Force Recovered",
                         url=url, port=port, risk="CRITICAL",
                         description=(
                             f"Fracture brute-forced the {alg} signing secret for a JWT "
@@ -33722,7 +33748,7 @@ def _phase_injection(target: dict, cfg: dict, pm: ProgressManager,
                 r'[Uu]nkeyed\s+[Hh]eader[:\s]+([^\n]+)', _tc_combined)
             if _tc_vulnerable:
                 out.add_finding(
-                    title="Web Cache Poisoning",
+                    title="Web Vulnerability: Web Cache Poisoning",
                     url=url, port=target["port"], risk="HIGH",
                     description=(
                         "toxicache confirmed that the web cache can be poisoned. "
@@ -33745,7 +33771,7 @@ def _phase_injection(target: dict, cfg: dict, pm: ProgressManager,
                 vc.log(f"[injection] toxicache: cache poisoning confirmed at {url}", "SUCCESS")
             if _tc_deception:
                 out.add_finding(
-                    title="Web Cache Deception",
+                    title="Web Vulnerability: Web Cache Deception",
                     url=url, port=target["port"], risk="MEDIUM",
                     description=(
                         "toxicache detected web cache deception — the cache serves "
@@ -33941,7 +33967,7 @@ def _phase_injection(target: dict, cfg: dict, pm: ProgressManager,
 
                 if _hit_type == "blind_ssrf":
                     out.add_finding(
-                        title="External Service Interaction (HTTP)",
+                        title="Injection: External Service Interaction (HTTP)",
                         url=_hit_url, port=target["port"], risk="CRITICAL",
                         description=(
                             _oob_desc_base + " This confirms the application can be "
@@ -34019,7 +34045,7 @@ def _phase_injection(target: dict, cfg: dict, pm: ProgressManager,
 
                 elif _hit_type == "smtp_header":
                     out.add_finding(
-                        title="SMTP Header Injection",
+                        title="Injection: SMTP Header Injection",
                         url=_hit_url, port=target["port"], risk="HIGH",
                         description=(
                             _oob_desc_base + " The application's mail-sending "
@@ -34045,7 +34071,7 @@ def _phase_injection(target: dict, cfg: dict, pm: ProgressManager,
 
                 elif _hit_type == "ssi":
                     out.add_finding(
-                        title="Server-Side Include (SSI) Injection",
+                        title="Injection: Server-Side Include (SSI) Injection",
                         url=_hit_url, port=target["port"], risk="HIGH",
                         description=(
                             _oob_desc_base + " The server processed an SSI directive "
@@ -34645,7 +34671,7 @@ def _phase_ssrf(target: dict, cfg: dict, pm: ProgressManager,
                 except Exception:
                     pass
                 out.add_finding(
-                    title=f"Server-Side Request Forgery (SSRF) — {ssrf_desc}",
+                    title="Injection: Server-Side Request Forgery (SSRF)",
                     url=purl, port=target["port"], risk="CRITICAL",
                     description=f"SSRF confirmed via parameter '{param}'. Target: {ssrf_payload}",
                     output=f"Parameter: {param}\nPayload: {ssrf_payload}\nResponse: {r.text[:500]}",
@@ -36659,7 +36685,7 @@ def _normalize_nikto(vuln: dict) -> dict:
         _hdr = "-".join(w.capitalize() for w in _m.group(1).strip().split("-"))
         if _hdr not in _SHCHECK_ALLOWED_HEADERS:
             return None
-        return {"title": f"Missing Security Header: {_hdr}", "risk": "LOW",
+        return {"title": _fr_sechdr_title(_hdr), "risk": "LOW",
                 "owasp": "A05:2025 Security Misconfiguration", "nist": "SC-8",
                 "remediation": f"Configure the {_hdr} response header."}
     _m = _NIKTO_DYN_UNCOMMON.search(msg)
@@ -36674,12 +36700,12 @@ def _normalize_nikto(vuln: dict) -> dict:
                     "remediation": f"The {_hdr} header is a known non-security header. No action required."}
         _fp_hit = _FINGERPRINT_HEADERS.get(_nik_hn_l)
         if _fp_hit:
-            return {"title": f"Discovery: {_fp_hit[0]}",
+            return {"title": "Discovery: Technology Fingerprint Header Identified",
                     "risk": "INFO",
                     "owasp": "A05:2025 Security Misconfiguration", "nist": "CM-7",
                     "affected": _hdr,
                     "remediation": _fp_hit[1]}
-        return {"title": f"Unknown Header Identified: {_hdr}", "risk": "INFO",
+        return {"title": "Discovery: Unknown Header Identified", "risk": "INFO",
                 "owasp": "A05:2025 Security Misconfiguration", "nist": "SI-11",
                 "remediation": f"Review the {_hdr} header for information disclosure."}
 
@@ -37457,7 +37483,7 @@ def _normalize_nuclei(item: dict) -> dict:
         _hdr_display = _NUCLEI_HDR_MATCHER.get(_matcher)
         if _hdr_display:
             return {
-                "title": f"Missing Security Header: {_hdr_display}",
+                "title": _fr_sechdr_title(_hdr_display),
                 "risk": _SEC_HDR_RISK.get(_hdr_display, "LOW"),
                 "_hdr_name": _hdr_display,
                 "description": _desc or f"The {_hdr_display} HTTP security header is not present.",
@@ -37491,7 +37517,7 @@ def _normalize_nuclei(item: dict) -> dict:
             _dp_name, _dp_risk, _dp_cve = _detected_proto
             _dp_all_cves = ",".join(filter(None, [_dp_cve, _cves]))
             return {
-                "title": f"Deprecated Protocol Enabled: {_dp_name}",
+                "title": _fr_proto_title(_dp_name),
                 "risk": _dp_risk,
                 "description": _desc or (
                     f"{_dp_name} is a deprecated protocol version that is no longer "
@@ -37538,7 +37564,7 @@ def _normalize_nuclei(item: dict) -> dict:
         ))
         if _is_lb:
             return {
-                "title": f"Discovery: Load Balancer Detected - {_name}", "risk": "INFO",
+                "title": "Discovery: Load Balancer Detected", "risk": "INFO",
                 "description": (
                     _desc or f"A load balancer ({_name}) was identified in front of the target. "
                     "The load balancer distributes traffic but does NOT perform application-layer "
@@ -37556,7 +37582,7 @@ def _normalize_nuclei(item: dict) -> dict:
         _waf_id = _NUCLEI_WAF_MATCHER_MAP.get(
             _matcher.lower(), _name if _name != "WAF Detection" else _matcher or "Unknown")
         return {
-            "title": f"Discovery: WAF Detected - {_waf_id}", "risk": "INFO",
+            "title": "Discovery: WAF / Edge Security Platform Active", "risk": "INFO",
             "description": (
                 _desc or
                 f"A WAF or edge security platform ({_waf_id}) was identified by nuclei "
@@ -37670,7 +37696,7 @@ def _normalize_nuclei(item: dict) -> dict:
             }
         if "default-logins" in _tp_parts:
             return {
-                "title": f"Default Credentials: {_name}", "risk": _sev or "HIGH",
+                "title": "Authentication: Default Credentials Accepted", "risk": _sev or "HIGH",
                 "description": _desc or f"{_name} ({_tid})",
                 "output": str(_output)[:2000] if _output else f"Template: {_tid}",
                 "owasp": "A07:2025 Identification and Authentication Failures", "nist": "IA-5",
@@ -37684,7 +37710,7 @@ def _normalize_nuclei(item: dict) -> dict:
             except Exception:
                 pass
             return {
-                "title": f"Sensitive Path Accessible: {_ep_path}" if _ep_path else f"Sensitive Path Accessible: {_name}",
+                "title": "Web Misconfiguration: Sensitive Path Accessible",
                 "risk": _sev or "MEDIUM",
                 "description": _desc or f"{_name} ({_tid})",
                 "output": str(_output)[:2000] if _output else f"Template: {_tid}",
@@ -37703,7 +37729,7 @@ def _normalize_nuclei(item: dict) -> dict:
             }
         if "misconfiguration" in _tp_parts:
             return {
-                "title": f"Server Misconfiguration: {_name}", "risk": _sev,
+                "title": "Web Misconfiguration: Vulnerability Scanner Finding — Misconfiguration", "risk": _sev,
                 "description": _desc or f"{_name} ({_tid})",
                 "output": str(_output)[:2000] if _output else f"Template: {_tid}",
                 "owasp": "A05:2025 Security Misconfiguration", "nist": "CM-6",
@@ -38214,7 +38240,7 @@ def _collect_vulnscan_bg(handle: dict) -> None:
                     _ai_tag_match = sorted(_nuc_tags_set & _NUCLEI_AI_TAGS)
                     _ai_svc = ", ".join(_ai_tag_match)
                     out.add_finding(
-                        title=f"AI/ML Service Detected: {_norm['title'][:80]}",
+                        title="Discovery: AI/ML Service Detected",
                         url=matched, port=target["port"],
                         risk="INFO",
                         description=(
@@ -39962,7 +39988,7 @@ def _validate_telerik(target: dict, cfg: dict, out: "OutputManager",
     if _dh_vuln_confirmed:
         # CRITICAL: CVE-2017-9248 oracle confirmed
         out.add_finding(
-            title=f"Telerik UI Remote Code Execution (CVE-2017-9248) — Version {_ver_str}",
+            title="Web Vulnerability: Telerik UI Remote Code Execution (CVE-2017-9248)",
             url=url, port=port, risk="CRITICAL",
             description=(
                 "The Telerik UI DialogHandler is vulnerable to CVE-2017-9248: a "
@@ -39996,7 +40022,7 @@ def _validate_telerik(target: dict, cfg: dict, out: "OutputManager",
         _cve_list = ", ".join(c[0] for c in _matched_cves)
         _highest_risk = "CRITICAL" if any(c[1] == "CRITICAL" for c in _matched_cves) else "HIGH"
         out.add_finding(
-            title=f"Telerik UI Vulnerable Version Detected: {_ver_str}",
+            title="Web Vulnerability: Telerik UI Vulnerable Version Detected",
             url=url, port=port, risk=_highest_risk,
             description=(
                 f"Telerik UI version {_ver_str} is within the affected range "
@@ -40021,7 +40047,7 @@ def _validate_telerik(target: dict, cfg: dict, out: "OutputManager",
     else:
         # MEDIUM: Handler accessible, version not in known vulnerable range
         out.add_finding(
-            title=f"Telerik UI Handler Accessible: Version {_ver_str}",
+            title="Web Vulnerability: Telerik UI Handler Accessible",
             url=url, port=port, risk="MEDIUM",
             description=(
                 f"Telerik UI handlers are publicly accessible (version: {_ver_str}). "
@@ -43725,7 +43751,7 @@ def _phase_logging_monitoring(target: dict, cfg: dict, pm: ProgressManager,
                     _ep_cat = "Debug Endpoint Exposed"
                     _ep_desc_kind = "diagnostic"
                 out.add_finding(
-                    title=f"{_ep_cat}: {path}",
+                    title=("Exposed Admin/Debug Endpoint: Debug Endpoint Exposed" if _ep_cat == "Debug Endpoint Exposed" else "Exposed Admin/Debug Endpoint: Admin Endpoint Exposed"),
                     url=probe_url, port=target["port"], risk="HIGH",
                     description=(
                         f"The endpoint '{path}' returned HTTP 200 without authentication. "
@@ -45771,7 +45797,7 @@ def _phase_sri_check(target: dict, cfg: dict, pm: ProgressManager,
             except Exception:
                 pass
             out.add_finding(
-                title=f"Misconfigured Security Header: Missing Subresource Integrity — {entry['tag']} from {entry['host']}",
+                title="Misconfigured Security Header: Missing Subresource Integrity",
                 url=entry["page"], port=target["port"], risk="MEDIUM",
                 description=(
                     f"The page {entry['page']} loads a <{entry['tag']}> from "
@@ -45857,7 +45883,7 @@ def _phase_host_header_ssrf(target: dict, cfg: dict, pm: ProgressManager,
             except Exception:
                 pass
             out.add_finding(
-                title=f"Host-Header SSRF Surface ({label})",
+                title="Injection: Host-Header SSRF Surface",
                 url=url, port=target["port"], risk="MEDIUM",
                 description=(
                     f"The server at {url} honored a spoofed {label}. {evidence}. "
@@ -48014,7 +48040,7 @@ def _phase_access_matrix(target: dict, cfg: dict, pm: ProgressManager,
                     _bfla_roles = sorted(set([low_role, most_privileged] +
                         [r for r in cred_roles if _ok(ep_access.get(r), r, ep)]))
                     out.add_finding(
-                        title=f"Broken Access Control: BFLA: Role '{low_role}' Can Access Admin Path",
+                        title="Broken Access Control: Role Can Access Admin Path (BFLA)",
                         url=ep["url"], port=port, risk=_bfla_risk,
                         description=(
                             f"Role '{low_role}' can access {ep['path']} which "
@@ -48322,7 +48348,7 @@ def _test_cookie_prefixes(target: dict, cfg: dict, out: "OutputManager",
                 violations.append("Domain attribute is set (forbidden for __Host-)")
             if violations:
                 out.add_finding(
-                    title=f"Cookie Prefix Violation: __Host-{cname[7:]}",
+                    title="Cookies: __Host- Cookie Prefix Violation",
                     url=url, port=target["port"], risk="MEDIUM",
                     description=(
                         f"Cookie '{cname}' uses the __Host- prefix but violates "
@@ -48352,7 +48378,7 @@ def _test_cookie_prefixes(target: dict, cfg: dict, out: "OutputManager",
         elif cname.startswith("__Secure-"):
             if "secure" not in attrs_lower:
                 out.add_finding(
-                    title=f"Cookie Prefix Violation: __Secure-{cname[9:]}",
+                    title="Cookies: __Secure- Cookie Prefix Violation",
                     url=url, port=target["port"], risk="MEDIUM",
                     description=(
                         f"Cookie '{cname}' uses the __Secure- prefix but is missing "
@@ -48509,7 +48535,7 @@ def _test_coop_coep_corp(target: dict, cfg: dict, out: "OutputManager",
     for hdr_name, short, desc, remed in _headers_to_check:
         if hdr_name not in r.headers:
             out.add_finding(
-                title=f"Missing Security Header: {hdr_name}",
+                title=_fr_sechdr_title(hdr_name),
                 url=url, port=target["port"], risk="INFO",
                 description=f"The {hdr_name} ({short}) header is not set. {desc}",
                 output=f"Response headers do not include {hdr_name}.",
@@ -49155,7 +49181,7 @@ def _test_ssi_injection(target: dict, cfg: dict,
                             out, phase, f"ssi_{plabel}_{pname}", r,
                             endpoint_url=action, method="POST")
                         out.add_finding(
-                            title="Server-Side Include (SSI) Injection",
+                            title="Injection: Server-Side Include (SSI) Injection",
                             url=action, port=target["port"], risk="CRITICAL",
                             description=(
                                 f"Field '{pname}' at {action} is vulnerable to SSI "
@@ -49214,7 +49240,7 @@ def _test_ssi_injection(target: dict, cfg: dict,
                             out, phase, f"ssi_{plabel}_{param}", r,
                             endpoint_url=purl, method="GET")
                         out.add_finding(
-                            title="Server-Side Include (SSI) Injection",
+                            title="Injection: Server-Side Include (SSI) Injection",
                             url=purl, port=target["port"], risk="CRITICAL",
                             description=(
                                 f"Parameter '{param}' at {purl} is vulnerable to SSI "
@@ -49345,7 +49371,7 @@ def _test_esi_injection(target: dict, cfg: dict,
                             out, phase, f"esi_{plabel}_{pname}", r,
                             endpoint_url=action, method="POST")
                         out.add_finding(
-                            title=f"Edge Side Include (ESI) Injection — {pdesc}",
+                            title="Injection: Edge Side Include (ESI) Injection",
                             url=action, port=target["port"], risk=_risk,
                             description=(
                                 f"Field '{pname}' at {action} is vulnerable to ESI "
@@ -49401,7 +49427,7 @@ def _test_esi_injection(target: dict, cfg: dict,
                             out, phase, f"esi_{plabel}_{param}", r,
                             endpoint_url=purl, method="GET")
                         out.add_finding(
-                            title=f"Edge Side Include (ESI) Injection — {pdesc}",
+                            title="Injection: Edge Side Include (ESI) Injection",
                             url=purl, port=target["port"], risk="HIGH",
                             description=(
                                 f"Parameter '{param}' at {purl} is vulnerable to ESI "
@@ -50315,7 +50341,7 @@ def _test_web_cache_deception(target: dict, cfg: dict, out: OutputManager,
                         out, phase, f"cache_deception_{suffix.replace('/', '_')[:30]}", r1,
                     )
                     out.add_finding(
-                        title=f"Web Cache Deception{_confirmed}",
+                        title="Web Vulnerability: Web Cache Deception",
                         url=deception_url, port=target["port"], risk=_severity,
                         description=(
                             f"The server returned authenticated page content when the URL "
@@ -50507,7 +50533,7 @@ def _test_oauth_flows(target: dict, cfg: dict, out: OutputManager,
                         _rq, _rp = _save_http_evidence(out, phase,
                                                         f"oauth_redir_{desc.replace(' ', '_')[:20]}", r)
                         out.add_finding(
-                            title=f"OAuth redirect_uri Open Redirect — {desc}",
+                            title="Web Vulnerability: OAuth redirect_uri Open Redirect",
                             url=_authorize_url, port=target["port"], risk="HIGH",
                             description=(
                                 f"The OAuth authorization endpoint accepted a manipulated "
@@ -50699,7 +50725,7 @@ def _test_oauth_flows(target: dict, cfg: dict, out: OutputManager,
                         _rq, _rp = _save_http_evidence(
                             out, phase, f"oauth_scope_{scope_desc}", r)
                         out.add_finding(
-                            title=f"OAuth Scope Escalation — {scope_desc}",
+                            title="Authentication: OAuth Scope Escalation",
                             url=_authorize_url, port=target["port"], risk="HIGH",
                             description=(
                                 f"The OAuth authorization endpoint accepted an escalated "
@@ -50793,7 +50819,7 @@ def _test_verb_tunneling(target: dict, cfg: dict, out: "OutputManager",
                         out, phase, f"verb_tunnel_{hdr_method}",
                         r, endpoint_url=ep_url, method="POST")
                     out.add_finding(
-                        title=f"HTTP Method Override Bypass: {hdr_method} via {hdr_name}",
+                        title="Web Misconfiguration: HTTP Method Override Accepted",
                         url=ep_url, port=target["port"], risk="MEDIUM",
                         description=(
                             f"The endpoint at {ep_url} accepted a POST request with "
@@ -50837,7 +50863,7 @@ def _test_verb_tunneling(target: dict, cfg: dict, out: "OutputManager",
                             out, phase, f"verb_tunnel_param_{override_method}",
                             r, endpoint_url=ep_url, method="POST")
                         out.add_finding(
-                            title=f"HTTP Method Override Bypass: {override_method} via _method Parameter",
+                            title="Web Misconfiguration: HTTP Method Override Accepted",
                             url=ep_url, port=target["port"], risk="MEDIUM",
                             description=(
                                 f"The endpoint at {ep_url} accepted a POST request with "
@@ -51231,7 +51257,7 @@ def _test_csrf_advanced(target: dict, cfg: dict, out: "OutputManager",
                 _ss_rq, _ss_rp = _save_http_evidence(
                     out, phase, f"samesite_{cname[:20]}", r, endpoint_url=url)
                 out.add_finding(
-                    title=f"Cookie SameSite=None Enables Cross-Site Requests: {cname}",
+                    title="Cookies: Misconfigured SameSite Attribute",
                     url=url, port=target["port"], risk="MEDIUM",
                     description=(
                         f"Cookie '{cname}' is set with SameSite=None, which allows it "
@@ -51400,7 +51426,7 @@ def _test_csrf_advanced(target: dict, cfg: dict, out: "OutputManager",
                         out, phase, f"csrf_token_{test_label}",
                         r, endpoint_url=action, method="POST")
                     out.add_finding(
-                        title=f"CSRF Token Not Validated ({test_label} token accepted)",
+                        title="Broken Access Control: CSRF Token Not Validated Server-Side",
                         url=action, port=target["port"], risk="HIGH",
                         description=(
                             f"The form at {action} accepted a POST with an {test_label} "
@@ -52010,7 +52036,7 @@ def _test_h2c_smuggling(target: dict, cfg: dict, out: "OutputManager",
                         f"--- Response ---\n"
                         f"{_resp_text[:2000]}\n")
                     out.add_finding(
-                        title=f"h2c Smuggling — Internal Endpoint Accessible: {ipath}",
+                        title="Web Vulnerability: h2c Smuggling — Internal Endpoint Accessible",
                         url=f"{scheme}://{hostname}:{port}{ipath}",
                         port=port, risk="HIGH",
                         description=(
@@ -54757,7 +54783,7 @@ def main() -> None:
                                         except Exception:
                                             pass
                                         out.add_finding(
-                                            title=f"Unauthenticated Access: Unauthenticated {_bi_name} Access: {_bi_desc}",
+                                            title="Unauthenticated Access: Unauthenticated Business Intelligence / Monitoring Panel Access",
                                             url=target["url"].rstrip("/") + _bi_path,
                                             port=target["port"], risk="HIGH",
                                             description=(
@@ -55120,7 +55146,7 @@ def main() -> None:
                                 continue
                             # Present at base but absent at this endpoint — report deviation
                             out.add_finding(
-                                title=f"Missing Security Header: {_hn}",
+                                title=_fr_sechdr_title(_hn),
                                 url=target["url"], port=target["port"],
                                 risk=_hr,
                                 description=(
@@ -55138,7 +55164,7 @@ def main() -> None:
                         elif _hn in _base_absent:
                             # Absent at base but present at this endpoint — informational
                             out.add_finding(
-                                title=f"Inconsistent Security Header Usage: {_hn}",
+                                title="Discovery: Endpoint-Specific Security Header Found",
                                 url=target["url"], port=target["port"], risk="INFO",
                                 description=(
                                     f"The security header '{_hn}' is present at "
